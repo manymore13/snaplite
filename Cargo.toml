@@ -1,0 +1,53 @@
+[package]
+name = "snaplite"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "An ultra-low-memory, cross-platform, open-source screenshot & annotation tool inspired by WeChat Screenshot."
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+keywords = ["screenshot", "annotation", "cross-platform", "lightweight", "pin"]
+categories = ["gui", "multimedia::images"]
+
+[[bin]]
+name = "snaplite"
+path = "src/main.rs"
+
+[dependencies]
+winit = "0.30"
+softbuffer = "0.4"
+tiny-skia = "0.11"
+cosmic-text = "0.12"
+xcap = "0.4"
+tray-icon = "0.19"
+global-hotkey = "0.6"
+arboard = "3.4"
+rfd = "0.15"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+directories = "6"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Graphics_Dwm",
+    "Win32_System_Threading",
+    "Win32_System_Memory",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-graphics = "0.24"
+core-foundation = "0.10"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = "0.13"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
