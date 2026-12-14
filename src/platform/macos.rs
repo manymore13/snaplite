@@ -1,6 +1,6 @@
 use super::WindowRect;
 use core_foundation::array::CFArray;
-use core_foundation::base::{CFType, TCFType};
+use core_foundation::base::{CFType, TCFType, ToVoid};
 use core_foundation::dictionary::CFDictionary;
 use core_foundation::number::CFNumber;
 use core_foundation::string::CFString;
@@ -10,6 +10,17 @@ use core_graphics::display::{
 };
 use core_graphics::event::CGEvent;
 use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
+use std::ffi::c_void;
+
+unsafe fn dict_get_cftype(dict: &CFDictionary, key: &CFString) -> Option<CFType> {
+    let val_ptr = dict.find(key.to_void())?;
+    let raw = *val_ptr;
+    if raw.is_null() {
+        None
+    } else {
+        Some(unsafe { CFType::wrap_under_get_rule(raw) })
+    }
+}
 
 pub fn detect_visible_windows(monitor_bounds: WindowRect) -> Vec<WindowRect> {
     let mut results = Vec::new();
@@ -23,8 +34,7 @@ pub fn detect_visible_windows(monitor_bounds: WindowRect) -> Vec<WindowRect> {
         if info_ptr.is_null() {
             return results;
         }
-        let array: CFArray<CFDictionary<CFString, CFType>> =
-            CFArray::wrap_under_create_rule(info_ptr);
+        let array: CFArray<*const c_void> = CFArray::wrap_under_create_rule(info_ptr);
 
         let key_layer = CFString::new("kCGWindowLayer");
         let key_pid = CFString::new("kCGWindowOwnerPID");
@@ -34,9 +44,17 @@ pub fn detect_visible_windows(monitor_bounds: WindowRect) -> Vec<WindowRect> {
         let key_w = CFString::new("Width");
         let key_h = CFString::new("Height");
 
-        for dict in array.iter() {
-            let layer = dict
-                .find(&key_layer)
+        for item_ptr in array.iter() {
+            let raw = *item_ptr;
+            if raw.is_null() {
+                continue;
+            }
+            let item = CFType::wrap_under_get_rule(raw);
+            let Some(dict) = item.downcast::<CFDictionary>() else {
+                continue;
+            };
+
+            let layer = dict_get_cftype(&dict, &key_layer)
                 .and_then(|v| v.downcast::<CFNumber>())
                 .and_then(|n| n.to_i64())
                 .unwrap_or(-1);
@@ -44,8 +62,7 @@ pub fn detect_visible_windows(monitor_bounds: WindowRect) -> Vec<WindowRect> {
                 continue;
             }
 
-            let pid = dict
-                .find(&key_pid)
+            let pid = dict_get_cftype(&dict, &key_pid)
                 .and_then(|v| v.downcast::<CFNumber>())
                 .and_then(|n| n.to_i64())
                 .unwrap_or(-1);
@@ -53,30 +70,25 @@ pub fn detect_visible_windows(monitor_bounds: WindowRect) -> Vec<WindowRect> {
                 continue;
             }
 
-            let Some(bounds_dict) = dict
-                .find(&key_bounds)
-                .and_then(|v| v.downcast::<CFDictionary<CFString, CFType>>())
+            let Some(bounds_dict) =
+                dict_get_cftype(&dict, &key_bounds).and_then(|v| v.downcast::<CFDictionary>())
             else {
                 continue;
             };
 
-            let x = bounds_dict
-                .find(&key_x)
+            let x = dict_get_cftype(&bounds_dict, &key_x)
                 .and_then(|v| v.downcast::<CFNumber>())
                 .and_then(|n| n.to_f64())
                 .unwrap_or(0.0) as i32;
-            let y = bounds_dict
-                .find(&key_y)
+            let y = dict_get_cftype(&bounds_dict, &key_y)
                 .and_then(|v| v.downcast::<CFNumber>())
                 .and_then(|n| n.to_f64())
                 .unwrap_or(0.0) as i32;
-            let w = bounds_dict
-                .find(&key_w)
+            let w = dict_get_cftype(&bounds_dict, &key_w)
                 .and_then(|v| v.downcast::<CFNumber>())
                 .and_then(|n| n.to_f64())
                 .unwrap_or(0.0) as i32;
-            let h = bounds_dict
-                .find(&key_h)
+            let h = dict_get_cftype(&bounds_dict, &key_h)
                 .and_then(|v| v.downcast::<CFNumber>())
                 .and_then(|n| n.to_f64())
                 .unwrap_or(0.0) as i32;
@@ -84,8 +96,8 @@ pub fn detect_visible_windows(monitor_bounds: WindowRect) -> Vec<WindowRect> {
             if w < 16 || h < 16 {
                 continue;
             }
-            let raw = WindowRect::new(x, y, w, h);
-            if let Some(local) = raw.to_local_clamped(monitor_bounds) {
+            let raw_rect = WindowRect::new(x, y, w, h);
+            if let Some(local) = raw_rect.to_local_clamped(monitor_bounds) {
                 results.push(local);
             }
         }

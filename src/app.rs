@@ -181,6 +181,7 @@ impl SnapLiteApp {
         };
 
         // Create hidden first so we pre-present the frozen screenshot before showing (zero flash!).
+        #[allow(unused_mut)]
         let mut attrs = Window::default_attributes()
             .with_title("SnapLite")
             .with_visible(false)
@@ -298,6 +299,7 @@ impl SnapLiteApp {
         screen_x: i32,
         screen_y: i32,
     ) {
+        #[allow(unused_mut)]
         let mut attrs = Window::default_attributes()
             .with_title("SnapLite Pin")
             .with_visible(false)

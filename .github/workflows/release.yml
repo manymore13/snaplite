@@ -21,12 +21,12 @@ jobs:
             asset_name: snaplite-windows-x86_64
             bin_name: snaplite.exe
             archive: zip
-          - os: macos-14
+          - os: macos-latest
             target: aarch64-apple-darwin
             asset_name: snaplite-macos-arm64
             bin_name: snaplite
             archive: tar.gz
-          - os: macos-14
+          - os: macos-latest
             target: x86_64-apple-darwin
             asset_name: snaplite-macos-x86_64
             bin_name: snaplite
