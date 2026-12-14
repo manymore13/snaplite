@@ -145,10 +145,22 @@ impl OverlaySession {
         Ok(session)
     }
 
-    pub fn handle_event(&mut self, event: &WindowEvent) -> OverlayOutcome {
+    pub fn handle_event(&mut self, event: &mut WindowEvent) -> OverlayOutcome {
         match event {
             WindowEvent::RedrawRequested => {
                 self.render_if_dirty();
+                OverlayOutcome::Continue
+            }
+            WindowEvent::ScaleFactorChanged {
+                scale_factor,
+                inner_size_writer,
+            } => {
+                let sf = (*scale_factor as f32).max(1.0);
+                self.screen.scale_factor = sf;
+                let _ = inner_size_writer
+                    .request_inner_size(PhysicalSize::new(self.screen.width, self.screen.height));
+                self.dirty = true;
+                self.window.request_redraw();
                 OverlayOutcome::Continue
             }
             WindowEvent::ModifiersChanged(mods) => {

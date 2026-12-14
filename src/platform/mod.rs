@@ -114,3 +114,23 @@ pub fn disable_window_transitions(window: &winit::window::Window) {
         let _ = window;
     }
 }
+
+/// Enforce exact physical outer position and size for borderless overlay/pin windows
+/// (works around mixed-DPI multi-monitor rescaling during `winit::create_window`).
+pub fn set_window_physical_bounds(
+    window: &winit::window::Window,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+) {
+    #[cfg(target_os = "windows")]
+    {
+        windows::set_window_physical_bounds(window, x, y, width, height);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        window.set_outer_position(winit::dpi::PhysicalPosition::new(x, y));
+        let _ = window.request_inner_size(winit::dpi::PhysicalSize::new(width, height));
+    }
+}

@@ -11,7 +11,8 @@ use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetCurrentProcess
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GWL_EXSTYLE, GetClassNameW, GetCursorPos, GetLayeredWindowAttributes,
     GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, LWA_ALPHA,
-    WS_EX_LAYERED, WS_EX_TRANSPARENT,
+    SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetWindowPos, WS_EX_LAYERED,
+    WS_EX_TRANSPARENT,
 };
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
@@ -165,6 +166,48 @@ pub fn disable_window_transitions(window: &winit::window::Window) {
                 (&disable as *const u32).cast::<c_void>(),
                 size_of::<u32>() as u32,
             );
+        }
+    }
+}
+
+/// Enforce exact physical outer position and size for borderless overlay/pin windows.
+///
+/// On Windows mixed-DPI multi-monitor setups, `winit`'s `create_window` applies `inner_size`
+/// while the window is still on the primary monitor and then moves it to `position` on the
+/// target monitor, causing `WM_DPICHANGED` to rescale the window by `target_dpi / primary_dpi`.
+/// Setting position and size atomically with `SetWindowPos` after creation (and re-applying once
+/// if a synchronous `WM_DPICHANGED` altered the rect) locks the window to exact physical bounds.
+pub fn set_window_physical_bounds(
+    window: &winit::window::Window,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+) {
+    let Ok(handle) = window.window_handle() else {
+        return;
+    };
+    if let RawWindowHandle::Win32(win32) = handle.as_raw() {
+        let hwnd = win32.hwnd.get() as HWND;
+        let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        let w = width as i32;
+        let h = height as i32;
+        unsafe {
+            let _ = SetWindowPos(hwnd, std::ptr::null_mut(), x, y, w, h, flags);
+            let mut rect = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
+            if GetWindowRect(hwnd, &mut rect) != 0
+                && (rect.left != x
+                    || rect.top != y
+                    || (rect.right - rect.left) != w
+                    || (rect.bottom - rect.top) != h)
+            {
+                let _ = SetWindowPos(hwnd, std::ptr::null_mut(), x, y, w, h, flags);
+            }
         }
     }
 }

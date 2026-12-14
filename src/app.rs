@@ -201,6 +201,13 @@ impl SnapLiteApp {
         };
         let window = Arc::new(raw_win);
         platform::disable_window_transitions(&window);
+        platform::set_window_physical_bounds(
+            &window,
+            screen.monitor_x,
+            screen.monitor_y,
+            screen.width,
+            screen.height,
+        );
 
         let Ok(context) = Context::new(window.clone()) else {
             return;
@@ -319,6 +326,13 @@ impl SnapLiteApp {
         };
         let window = Arc::new(raw_win);
         platform::disable_window_transitions(&window);
+        platform::set_window_physical_bounds(
+            &window,
+            screen_x,
+            screen_y,
+            pixmap.width(),
+            pixmap.height(),
+        );
 
         let id = window.id();
         let Ok(context) = Context::new(window.clone()) else {
@@ -376,10 +390,11 @@ impl ApplicationHandler<UserEvent> for SnapLiteApp {
             .as_ref()
             .is_some_and(|ov| ov.session.window.id() == window_id);
         if is_overlay {
+            let mut event = event;
             let outcome = self
                 .overlay
                 .as_mut()
-                .map(|ov| ov.session.handle_event(&event))
+                .map(|ov| ov.session.handle_event(&mut event))
                 .unwrap_or(OverlayOutcome::Continue);
 
             match outcome {
